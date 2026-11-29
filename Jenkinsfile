@@ -1,4 +1,5 @@
-// Pipeline: prueba el código, lo analiza en SonarQube, construye las imágenes y las publica en DockerHub.
+// Pipeline: prueba, analiza en SonarQube, construye, publica en Docker Hub
+// y deja explícito el despliegue en la nube, que el equipo monta después.
 // Requisitos en Jenkins:
 //   - Credencial tipo "Username with password" con ID: dockerhub-credentials
 //     (usuario de DockerHub + token de acceso).
@@ -12,7 +13,7 @@ pipeline {
         string(
             name: 'DOCKERHUB_USER',
             defaultValue: 'tu-usuario-dockerhub',
-            description: 'Usuario u organización de DockerHub donde se publican las imágenes'
+            description: 'Usuario de Docker Hub. Con el valor por defecto no se publica ni se despliega.'
         )
     }
 
@@ -32,7 +33,7 @@ pipeline {
     stages {
         stage('Clonar repositorio') {
             steps {
-                // Clona el repo y la rama configurados en el job de Jenkins.
+                // El pipeline parte del mismo commit que disparó el job.
                 checkout scm
                 script {
                     env.IMAGE_TAG = sh(script: 'git rev-parse --short HEAD', returnStdout: true).trim()
@@ -43,6 +44,7 @@ pipeline {
 
         stage('Probar') {
             steps {
+                // Si los tests o el build fallan, no tiene sentido analizar ni publicar.
                 sh 'cd backend && npm ci && npm test'
                 sh 'cd frontend && npm ci && npm run build'
             }
@@ -50,6 +52,7 @@ pipeline {
 
         stage('Sonar') {
             steps {
+                // El quality gate frena la publicación cuando el análisis no pasa.
                 withCredentials([string(credentialsId: 'sonar-token', variable: 'SONAR_TOKEN')]) {
                     sh 'sonar-scanner -Dsonar.host.url=http://sonarqube:9000 -Dsonar.qualitygate.wait=true'
                 }
@@ -57,6 +60,7 @@ pipeline {
         }
 
         stage('Construir imágenes Docker') {
+            // La imagen es lo que después se publica y se va a desplegar.
             parallel {
                 stage('Backend') {
                     steps {
@@ -72,11 +76,14 @@ pipeline {
         }
 
         stage('Publicar en DockerHub') {
-            // Solo se publica desde main; otras ramas únicamente construyen.
+            // Solo main publica, y solo cuando el job trae un usuario real de Docker Hub.
             when {
-                anyOf {
-                    branch 'main'
-                    expression { env.BRANCH_NAME == null }
+                allOf {
+                    anyOf {
+                        branch 'main'
+                        expression { env.BRANCH_NAME == null }
+                    }
+                    expression { return params.DOCKERHUB_USER != 'tu-usuario-dockerhub' }
                 }
             }
             steps {
@@ -93,6 +100,24 @@ pipeline {
                         docker push ${WEB_IMAGE}:latest
                     '''
                 }
+            }
+        }
+
+        stage('Desplegar') {
+            // El despliegue en la nube lo monta el equipo sobre las imágenes ya publicadas.
+            // Hasta que exista el servidor, el stage deja dicho qué imagen se va a levantar
+            // y no intenta conectar con un host que todavía no está.
+            when {
+                allOf {
+                    anyOf {
+                        branch 'main'
+                        expression { env.BRANCH_NAME == null }
+                    }
+                    expression { return params.DOCKERHUB_USER != 'tu-usuario-dockerhub' }
+                }
+            }
+            steps {
+                echo "Pendiente de despliegue en la nube: ${env.API_IMAGE}:${env.IMAGE_TAG} y ${env.WEB_IMAGE}:${env.IMAGE_TAG}."
             }
         }
     }

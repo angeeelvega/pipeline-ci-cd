@@ -44,6 +44,9 @@ En el asistente elige **Install suggested plugins** y crea el usuario administra
 | Probar | Tests del backend con cobertura y build del frontend |
 | Sonar | `sonar-scanner` contra `http://sonarqube:9000` y espera el quality gate |
 | Construir imágenes Docker | `docker build` del backend y del frontend en paralelo |
-| Publicar en DockerHub | `docker login` con la credencial y `docker push` de ambas imágenes (solo `main`) |
+| Publicar en DockerHub | `docker login` y `docker push` de ambas imágenes. Solo `main`, y solo si `DOCKERHUB_USER` no es `tu-usuario-dockerhub` |
+| Desplegar | Deja explícita la imagen que se va a levantar en la nube. El equipo reemplaza este stage cuando el servidor exista |
+
+Con el usuario de Docker Hub por defecto, Jenkins no publica ni despliega. El stage `Desplegar` no intenta conectar con un host que todavía no está.
 
 En GitHub Actions el análisis corre si el repositorio tiene el secret `SONAR_TOKEN`. Para SonarQube Cloud agrega también `SONAR_ORGANIZATION`. Para un SonarQube propio, `SONAR_HOST_URL`. Sin ese token el job avisa y sigue, porque el análisis del laboratorio es el de esta carpeta.
