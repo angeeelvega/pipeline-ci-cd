@@ -28,3 +28,12 @@ cd frontend && npm install && npm run dev
 ```
 
 El front queda en http://localhost:5173.
+
+## Jenkins y Sonar
+
+```bash
+cd jenkins
+docker compose up -d --build
+```
+
+Jenkins queda en http://localhost:8081 y SonarQube en http://localhost:9000. La primera vez entra a SonarQube con `admin` / `admin`. Los pasos del job están en `jenkins/README.md`.

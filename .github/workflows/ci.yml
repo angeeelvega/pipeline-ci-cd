@@ -85,3 +85,54 @@ jobs:
 
       - name: Construir imagen del frontend (sin publicar)
         run: docker build -t pipeline-web:ci ./frontend
+
+  sonar:
+    name: SonarQube
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - name: Checkout del código
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configurar Node ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Cobertura del backend
+        working-directory: backend
+        run: npm ci && npm test
+
+      - name: Comprobar token de Sonar
+        id: sonar
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          if [ -n "$SONAR_TOKEN" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Falta SONAR_TOKEN. El análisis local está en Jenkins, contra http://localhost:9000."
+          fi
+
+      - name: Organización de SonarQube Cloud
+        if: steps.sonar.outputs.enabled == 'true'
+        env:
+          SONAR_ORGANIZATION: ${{ secrets.SONAR_ORGANIZATION }}
+        run: |
+          if [ -n "$SONAR_ORGANIZATION" ]; then
+            echo "sonar.organization=$SONAR_ORGANIZATION" >> sonar-project.properties
+          fi
+
+      - name: Análisis SonarQube
+        if: steps.sonar.outputs.enabled == 'true'
+        uses: SonarSource/sonarqube-scan-action@v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+        with:
+          args: -Dsonar.qualitygate.wait=true

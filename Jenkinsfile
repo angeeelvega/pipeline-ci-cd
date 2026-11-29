@@ -1,7 +1,9 @@
-// Pipeline de CD: clona el repositorio, construye las imágenes Docker y las publica en DockerHub.
+// Pipeline: prueba el código, lo analiza en SonarQube, construye las imágenes y las publica en DockerHub.
 // Requisitos en Jenkins:
 //   - Credencial tipo "Username with password" con ID: dockerhub-credentials
 //     (usuario de DockerHub + token de acceso).
+//   - Credencial tipo "Secret text" con ID: sonar-token (token de SonarQube).
+//   - SonarQube accesible en http://sonarqube:9000 (ver jenkins/README.md).
 //   - El agente debe tener el cliente Docker y acceso al daemon (ver jenkins/README.md).
 pipeline {
     agent any
@@ -22,7 +24,7 @@ pipeline {
 
     options {
         timestamps()
-        timeout(time: 20, unit: 'MINUTES')
+        timeout(time: 30, unit: 'MINUTES')
         buildDiscarder(logRotator(numToKeepStr: '10'))
         disableConcurrentBuilds()
     }
@@ -36,6 +38,21 @@ pipeline {
                     env.IMAGE_TAG = sh(script: 'git rev-parse --short HEAD', returnStdout: true).trim()
                 }
                 echo "Versión de imagen: ${env.IMAGE_TAG}"
+            }
+        }
+
+        stage('Probar') {
+            steps {
+                sh 'cd backend && npm ci && npm test'
+                sh 'cd frontend && npm ci && npm run build'
+            }
+        }
+
+        stage('Sonar') {
+            steps {
+                withCredentials([string(credentialsId: 'sonar-token', variable: 'SONAR_TOKEN')]) {
+                    sh 'sonar-scanner -Dsonar.host.url=http://sonarqube:9000 -Dsonar.qualitygate.wait=true'
+                }
             }
         }
 
@@ -85,7 +102,7 @@ pipeline {
             sh 'docker logout || true'
         }
         success {
-            echo "Imágenes publicadas: ${env.API_IMAGE}:${env.IMAGE_TAG} y ${env.WEB_IMAGE}:${env.IMAGE_TAG}"
+            echo "Pipeline correcto. Imágenes: ${env.API_IMAGE}:${env.IMAGE_TAG} y ${env.WEB_IMAGE}:${env.IMAGE_TAG}"
         }
         failure {
             echo 'El pipeline falló. Revisa el log del stage que quedó en rojo.'
