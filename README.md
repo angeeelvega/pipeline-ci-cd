@@ -69,6 +69,14 @@ Pasaron Backend (build + tests), Frontend (build) y Validar imágenes Docker. El
 
 ![Corrida verde de GitHub Actions](docs/ci-actions.png)
 
+Corrida #2 de Jenkins, en verde, sobre el commit `dcf4073`. Pasaron clonar, probar, Sonar y la construcción de las dos imágenes. Publicar y Desplegar se omiten mientras `DOCKERHUB_USER` siga en `tu-usuario-dockerhub`.
+
+![Corrida 2 de Jenkins](docs/jenkins-run.png)
+
+Quality gate de SonarQube en Passed, después del análisis que lanzó Jenkins.
+
+![Quality gate de SonarQube](docs/sonar-quality-gate.png)
+
 Estos dos enlaces se completan cuando el equipo publique y despliegue:
 
 - Imágenes en Docker Hub: pendiente del usuario real en `DOCKERHUB_USER`.
