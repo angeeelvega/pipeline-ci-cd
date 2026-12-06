@@ -71,9 +71,13 @@ Pasaron Backend (build + tests), Frontend (build) y Validar imágenes Docker. El
 
 ![Corrida verde de GitHub Actions](docs/ci-actions.png)
 
-Corrida #2 de Jenkins, en verde, sobre el commit `dcf4073`. Pasaron clonar, probar, Sonar y la construcción de las dos imágenes. En esa corrida Publicar y Desplegar se omitieron porque el usuario de Docker Hub seguía siendo el de ejemplo. Desde el commit que agrega `deploy/ec2.sh`, Desplegar corre en `main` aunque no haya usuario de Docker Hub.
+Corrida #3 de Jenkins, en verde, sobre el commit `9f28ddf`. Pasaron clonar, probar, Sonar, la construcción de las imágenes y Desplegar. Publicar en Docker Hub se omitió porque `DOCKERHUB_USER` sigue en el valor de ejemplo. La rúbrica no pide ese registro.
 
-![Corrida 2 de Jenkins](docs/jenkins-run.png)
+![Corrida 3 de Jenkins](docs/jenkins-run-3.png)
+
+Tablero de Grafana con el tablero y Grafana en pie, CPU, memoria y disco: http://ec2-54-174-78-205.compute-1.amazonaws.com:3000/d/pipeline-ci-cd/pipeline-ci-cd
+
+![Tablero de Grafana](docs/grafana-dashboard.png)
 
 Quality gate de SonarQube en Passed, después del análisis que lanzó Jenkins.
 
@@ -103,7 +107,7 @@ Hay dos alertas, en la carpeta `pipeline-ci-cd`:
 - **Tablero caído**, si `/health` deja de responder durante 1 minuto.
 - **Disco libre bajo**, si el disco raíz queda por debajo del 20 % durante 5 minutos.
 
-El tablero de la aplicación ya corre dentro de la EC2. Desde internet el puerto 8080 sigue cerrado en el security group, así que la URL pública del tablero aparece cuando quien administra AWS abre ese puerto. Grafana no depende de eso.
+El tablero de la aplicación ya es público en http://54.174.78.205:8080/. Grafana no depende de ese puerto.
 
 ## Reflexión
 
@@ -113,4 +117,4 @@ Sonar quedó antes de publicar a propósito. Un gate que corre después del push
 
 Prometheus no está dentro de la aplicación. El tablero no exporta métricas de negocio, y inventarlas para la entrega no habría dicho nada del servidor. Lo que importa ahora es si el proceso responde, si la máquina tiene CPU, memoria y disco, y si alguien se entera cuando eso falla. Las dos alertas cubren el fallo más visible (el health) y el que se llena en silencio (el disco).
 
-El despliegue no espera a Docker Hub. Publicar imágenes es útil cuando hay un registro del equipo, y todavía no lo hay. Construir en la EC2 desde el mismo commit deja el pipeline completo sin inventar un usuario de Docker Hub. El hueco que queda no es de código: el security group no deja entrar al puerto 8080, y eso solo se cambia desde la consola de AWS.
+El despliegue no espera a Docker Hub. Publicar imágenes es útil cuando hay un registro del equipo, y todavía no lo hay. La rúbrica no lo pide. Construir en la EC2 desde el mismo commit deja el pipeline completo sin inventar un usuario. El tablero quedó en http://54.174.78.205:8080/.
