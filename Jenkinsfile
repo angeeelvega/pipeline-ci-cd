@@ -1,9 +1,11 @@
 // Pipeline: prueba, analiza en SonarQube, construye, publica en Docker Hub
-// y deja explícito el despliegue en la nube, que el equipo monta después.
+// y despliega el tablero en la EC2 por SSH.
 // Requisitos en Jenkins:
 //   - Credencial tipo "Username with password" con ID: dockerhub-credentials
-//     (usuario de DockerHub + token de acceso).
+//     (usuario de DockerHub + token de acceso). Sin ella, Publicar se omite.
 //   - Credencial tipo "Secret text" con ID: sonar-token (token de SonarQube).
+//   - Credencial tipo "SSH Username with private key" con ID: ec2-ssh.
+//     Usuario ec2-user. La clave no se guarda en el repositorio.
 //   - SonarQube accesible en http://sonarqube:9000 (ver jenkins/README.md).
 //   - El agente debe tener el cliente Docker y acceso al daemon (ver jenkins/README.md).
 pipeline {
@@ -13,7 +15,7 @@ pipeline {
         string(
             name: 'DOCKERHUB_USER',
             defaultValue: 'tu-usuario-dockerhub',
-            description: 'Usuario de Docker Hub. Con el valor por defecto no se publica ni se despliega.'
+            description: 'Usuario de Docker Hub. Con el valor por defecto no se publica. El despliegue a la EC2 sí corre.'
         )
     }
 
@@ -104,20 +106,22 @@ pipeline {
         }
 
         stage('Desplegar') {
-            // El despliegue en la nube lo monta el equipo sobre las imágenes ya publicadas.
-            // Hasta que exista el servidor, el stage deja dicho qué imagen se va a levantar
-            // y no intenta conectar con un host que todavía no está.
+            // En main el tablero se actualiza en la EC2 con el mismo commit del job.
+            // No depende de Docker Hub: el servidor construye desde el repositorio.
             when {
-                allOf {
-                    anyOf {
-                        branch 'main'
-                        expression { env.BRANCH_NAME == null }
-                    }
-                    expression { return params.DOCKERHUB_USER != 'tu-usuario-dockerhub' }
+                anyOf {
+                    branch 'main'
+                    expression { env.BRANCH_NAME == null }
                 }
             }
             steps {
-                echo "Pendiente de despliegue en la nube: ${env.API_IMAGE}:${env.IMAGE_TAG} y ${env.WEB_IMAGE}:${env.IMAGE_TAG}."
+                withCredentials([sshUserPrivateKey(
+                    credentialsId: 'ec2-ssh',
+                    keyFileVariable: 'EC2_KEY',
+                    usernameVariable: 'EC2_USER'
+                )]) {
+                    sh 'chmod 400 "$EC2_KEY" && EC2_USER="$EC2_USER" sh deploy/ec2.sh'
+                }
             }
         }
     }

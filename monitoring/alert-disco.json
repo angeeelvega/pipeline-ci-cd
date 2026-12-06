@@ -1,0 +1,54 @@
+{
+  "uid": "disco-bajo",
+  "title": "Disco libre bajo",
+  "ruleGroup": "pipeline-ci-cd",
+  "folderUID": "pipeline-ci-cd-alerts",
+  "condition": "C",
+  "for": "5m",
+  "noDataState": "NoData",
+  "execErrState": "Error",
+  "orgId": 1,
+  "annotations": {
+    "summary": "El disco raíz tiene menos del 20% libre."
+  },
+  "labels": {
+    "service": "ec2"
+  },
+  "data": [
+    {
+      "refId": "A",
+      "relativeTimeRange": { "from": 300, "to": 0 },
+      "datasourceUid": "prometheus",
+      "model": {
+        "editorMode": "code",
+        "expr": "100 * node_filesystem_avail_bytes{mountpoint=\"/\",fstype!=\"rootfs\"} / node_filesystem_size_bytes{mountpoint=\"/\",fstype!=\"rootfs\"}",
+        "instant": true,
+        "intervalMs": 1000,
+        "maxDataPoints": 43200,
+        "refId": "A"
+      }
+    },
+    {
+      "refId": "C",
+      "relativeTimeRange": { "from": 0, "to": 0 },
+      "datasourceUid": "__expr__",
+      "model": {
+        "conditions": [
+          {
+            "evaluator": { "params": [20], "type": "lt" },
+            "operator": { "type": "and" },
+            "query": { "params": ["C"] },
+            "reducer": { "params": [], "type": "last" },
+            "type": "query"
+          }
+        ],
+        "datasource": { "type": "__expr__", "uid": "__expr__" },
+        "expression": "A",
+        "intervalMs": 1000,
+        "maxDataPoints": 43200,
+        "refId": "C",
+        "type": "threshold"
+      }
+    }
+  ]
+}
